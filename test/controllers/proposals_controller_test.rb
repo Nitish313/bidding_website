@@ -48,8 +48,8 @@ class ProposalsControllerTest < ActionDispatch::IntegrationTest
 
   # bidding
 
-  def bid_on(gig, bid: 180)
-    post gig_proposals_path(gig), params: { proposal: { name: "My bid", bid: bid, description: "I can do it." } }
+  def bid_on(gig, bid: 180, description: "I can do it.")
+    post gig_proposals_path(gig), params: { proposal: { name: "My bid", bid: bid, description: description } }
   end
 
   test "a freelancer bids on a gig and the client is notified" do
@@ -62,6 +62,15 @@ class ProposalsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to gig_path(gigs(:blog_posts))
     assert_equal users(:freelancer), Proposal.last.user
     assert_equal users(:client).id, Notification.last.receiver_id
+  end
+
+  test "proposal description is limited to 10_000 characters" do
+    log_in_as(users(:freelancer))
+    assert_no_difference "Proposal.count" do
+      bid_on(gigs(:blog_posts), description: "x" * 10_001)
+    end
+    assert_redirected_to gig_path(gigs(:blog_posts))
+    assert_match "Description is too long", flash[:danger]
   end
 
   test "bidding requires login" do
